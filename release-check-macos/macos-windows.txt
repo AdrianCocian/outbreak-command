@@ -1,0 +1,9 @@
+377 Control Center 31x30
+377 Control Center 42x30
+377 Control Center 145x30
+154 Window Server 1024x30
+374 Dock 1024x768
+1076 MainKt 1024x677
+379 Finder 1024x768
+374 Dock 1024x768
+154 Window Server 1024x768
