@@ -38,8 +38,6 @@ import com.dragule.outbreakcommand.model.FarmStatus
 import com.dragule.outbreakcommand.sim.Policy
 import com.dragule.outbreakcommand.sim.RiskMap
 
-private val WIDE_LAYOUT_MIN_WIDTH = 840.dp
-private val CARD_PADDING = 12.dp
 private val CHOICE_BUTTON_PADDING = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
 private const val LEGEND_ITEMS_PER_ROW = 3
 
@@ -51,7 +49,7 @@ fun GameScreen(controller: GameController, onDebrief: () -> Unit) {
         onDebrief()
     }
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        if (maxWidth >= WIDE_LAYOUT_MIN_WIDTH) {
+        if (maxWidth >= Dimensions.wideLayoutMinWidth) {
             Row(modifier = Modifier.fillMaxSize().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 MapPanel(controller, fillHeight = true, modifier = Modifier.weight(1.25f).fillMaxHeight())
                 Column(
@@ -102,7 +100,7 @@ private fun MapPanel(controller: GameController, fillHeight: Boolean, modifier: 
 }
 
 private fun riskCaption(riskNumbers: DoubleArray?, ringRadiusKm: Double): String {
-    if (riskNumbers == null) return "Shows which farms would infect more than one other farm (R > 1)."
+    if (riskNumbers == null) return "Which farms would infect more than one other farm?"
     val highRisk = riskNumbers.count { it > RiskMap.THRESHOLD }
     val measure = when {
         ringRadiusKm > 0.0 -> "with a ${ringRadiusKm.toInt()} km ring culled at once"
@@ -166,7 +164,7 @@ private fun StatusCard(controller: GameController) {
     val state = controller.state
     val last = controller.history.lastOrNull()
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(CARD_PADDING)) {
+        Column(modifier = Modifier.padding(Dimensions.cardPadding)) {
             Text("Week ${controller.week} of ${controller.maxWeeks}", style = MaterialTheme.typography.titleLarge)
             Text(
                 "Outbreak seed ${controller.scenario.seed} - ${controller.difficulty.label}",
@@ -187,10 +185,10 @@ private fun StatusCard(controller: GameController) {
 private fun DecisionsCard(controller: GameController, showDebrief: () -> Unit) {
     val policy = controller.policy
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(CARD_PADDING), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(Dimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("This week's decisions", style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Text("Cull detected farms", modifier = Modifier.weight(1f))
+                Text(cullDetectedLabel(policy), modifier = Modifier.weight(1f))
                 Switch(
                     checked = policy.effectiveCullDetected,
                     onCheckedChange = { controller.chooseCullDetected(it) },
@@ -237,6 +235,11 @@ private fun DecisionsCard(controller: GameController, showDebrief: () -> Unit) {
     }
 }
 
+private fun cullDetectedLabel(policy: Policy): String = when {
+    policy.ringRadiusKm > 0.0 -> "Cull detected farms (part of the ring)"
+    else -> "Cull detected farms"
+}
+
 private fun closedMessage(controller: GameController): String = when {
     controller.state.isOver -> "No infected farm is left. The outbreak is over."
     controller.week >= controller.maxWeeks -> "Week ${controller.maxWeeks} reached."
@@ -250,7 +253,7 @@ fun capacityLabel(farmsPerWeek: Int): String =
 @Composable
 private fun DetectionsCard(controller: GameController) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(CARD_PADDING)) {
+        Column(modifier = Modifier.padding(Dimensions.cardPadding)) {
             Text("New detections per week", style = MaterialTheme.typography.titleMedium)
             WeeklyCurve(
                 records = controller.history,
@@ -266,7 +269,7 @@ private fun DetectionsCard(controller: GameController) {
 @Composable
 private fun ScenarioCard(controller: GameController) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(CARD_PADDING), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(Dimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Scenario", style = MaterialTheme.typography.titleMedium)
             for (difficulty in Difficulty.entries) {
                 ChoiceButton(

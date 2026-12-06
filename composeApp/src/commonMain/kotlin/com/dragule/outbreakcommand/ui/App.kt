@@ -28,8 +28,6 @@ enum class Screen(val title: String, val shortTitle: String) {
     SCIENCE("The science", "Science"),
 }
 
-private val WIDE_TOP_BAR_MIN_WIDTH = 600.dp
-
 /**
  * Root composable shared by every target. Navigation is a single piece of state.
  *
@@ -40,7 +38,7 @@ private val WIDE_TOP_BAR_MIN_WIDTH = 600.dp
 fun App(controller: GameController = remember { GameController() }, initialScreen: Screen = Screen.HOW_TO_PLAY) {
     var screen by remember { mutableStateOf(initialScreen) }
 
-    MaterialTheme {
+    OutbreakTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 TopBar(current = screen, hasDebrief = controller.debrief != null, onSelect = { screen = it })
@@ -58,7 +56,7 @@ fun App(controller: GameController = remember { GameController() }, initialScree
 @Composable
 private fun TopBar(current: Screen, hasDebrief: Boolean, onSelect: (Screen) -> Unit) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val wide = maxWidth >= WIDE_TOP_BAR_MIN_WIDTH
+        val wide = maxWidth >= Dimensions.wideTopBarMinWidth
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
