@@ -79,6 +79,15 @@ def scroll_up_to(text: str) -> None:
     ui.wait_for(text, seconds=5.0)
 
 
+def scroll_to_top_of_screen(text: str) -> None:
+    """Scrolls down until [text] is on screen, then slowly brings it near the top."""
+    _, y = ui.centre(ui.scroll_to(text))
+    _, height = ui.screen_size()
+    distance = y - height // 6
+    if distance > 100:
+        slow_swipe(min(distance, height * 3 // 4))
+
+
 def tap_text(text: str, exact: bool = True) -> None:
     ui.tap(ui.scroll_to(text, exact))
 
@@ -106,6 +115,7 @@ def main() -> int:
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
 
+    ui.disable_launchers()
     ui.adb("install", "-r", str(apk))
     ui.adb("shell", "settings", "put", "system", "show_touches", "1")
     clean_status_bar()
@@ -138,11 +148,11 @@ def main() -> int:
         advance(week)
         hold(2.5)
 
-    scroll_up_to("Week 3 of 20")
-    slow_swipe(-1100)
     recorder.caption("After three weeks: 23 farms detected, 10 culled. The same seed gives the same numbers "
                      "on Android and desktop.")
-    hold(8.0)
+    scroll_up_to("Week 3 of 20")
+    slow_swipe(-1100)
+    hold(7.0)
 
     recorder.caption("Now a 3 km pre-emptive ring. Culling stops at the weekly capacity of 50 farms; the "
                      "rest of the ring waits for later weeks.")
@@ -162,8 +172,7 @@ def main() -> int:
 
     recorder.caption("Five fixed strategies are replayed on the same outbreak with the same random draws. "
                      "Fewest infections and fewest farms lost are different strategies.")
-    ui.scroll_to("Strategies compared on this outbreak")
-    slow_swipe(600)
+    scroll_to_top_of_screen("Strategies compared on this outbreak")
     hold(11.0)
 
     recorder.stop(output)
