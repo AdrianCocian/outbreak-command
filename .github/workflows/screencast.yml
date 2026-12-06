@@ -1,0 +1,146 @@
+# Records the screencast from the real app: the release APK played on an Android 15 emulator
+# (scripts/android_demo.py) and the shared UI played in a desktop window with the real mouse
+# (DesktopDemo, in desktopTest), then joins both with captions (scripts/make_screencast.py).
+# The result is pushed to the screencast-output branch.
+name: Screencast
+
+on:
+  push:
+    branches: [screencast]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  android:
+    name: Android demo, recorded on the emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 21 for the Android SDK tools
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Download the APK attached to the latest release
+        run: |
+          gh release download "$(gh release view --json tagName --jq .tagName)" --pattern "*-android.apk" --dir dist
+          ls -la dist
+
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Play and record the demo
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 scripts/android_demo.py dist/*-android.apk out
+
+      - name: Upload the recording
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screencast-android
+          path: out/
+          if-no-files-found: ignore
+
+  desktop:
+    name: Desktop demo, recorded in a virtual display
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Install a virtual display and ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb ffmpeg
+
+      - name: Compile the desktop tests
+        run: ./gradlew :composeApp:desktopTestClasses
+
+      - name: Play the demo in a 1180x780 display and record it
+        run: |
+          mkdir -p out
+          Xvfb :99 -screen 0 1180x780x24 &
+          export DISPLAY=:99
+          sleep 2
+          date +%s%3N > out/desktop-recording-start.txt
+          ffmpeg -nostdin -loglevel error -f x11grab -video_size 1180x780 -framerate 30 -draw_mouse 1 -i :99.0 \
+            -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p out/desktop.mp4 &
+          recorder=$!
+          status=0
+          OUTBREAK_DEMO_DIR="$PWD/out" ./gradlew :composeApp:desktopTest --rerun \
+            --tests 'com.dragule.outbreakcommand.DesktopDemo' || status=$?
+          kill -INT "$recorder"
+          wait "$recorder" || true
+          ls -la out
+          cat out/desktop-captions.tsv || true
+          exit "$status"
+
+      - name: Upload the recording
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screencast-desktop
+          path: out/
+          if-no-files-found: ignore
+
+  assemble:
+    name: Join both recordings with captions
+    needs: [android, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install ffmpeg and the caption font
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core
+
+      - name: Download both recordings
+        uses: actions/download-artifact@v5
+        with:
+          pattern: screencast-*
+          path: parts
+          merge-multiple: true
+
+      - name: Assemble the screencast
+        run: python3 scripts/make_screencast.py parts screencast
+
+      - name: Push it to the screencast-output branch
+        run: |
+          cd screencast
+          rm -rf work
+          git init -q -b screencast-output
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Screencast built from ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" screencast-output
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
