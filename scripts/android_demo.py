@@ -174,13 +174,12 @@ def main() -> int:
     # A 3 km ring, limited by the weekly capacity.
     recorder.say("a6")
     tap_text("3 km")
-    hold(1.0)
     for week in (4, 5):
         advance(week)
-        hold(1.0)
     scroll_up_to("Week 5 of 20")
     slow_swipe(-1100)
-    recorder.finish(extra=2.0)
+    recorder.say("a6b")
+    recorder.finish(extra=1.5)
 
     # The debrief: what was hidden.
     tap_text("Stop here and see the debrief")

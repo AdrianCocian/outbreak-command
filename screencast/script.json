@@ -39,8 +39,13 @@
     },
     {
       "id": "a6",
-      "caption": "Add a 3 km ring. Culling stops at the weekly capacity of 50 farms; the rest of the ring waits.",
-      "voice": "Now add a three kilometre ring. Culling stops at the weekly capacity of fifty farms. The rest of the ring has to wait."
+      "caption": "Add a 3 km ring around the detected farms.",
+      "voice": "Now add a three kilometre ring around the detected farms."
+    },
+    {
+      "id": "a6b",
+      "caption": "Culling stops at the weekly capacity of 50 farms; the rest of the ring waits.",
+      "voice": "Culling stops at the weekly capacity of fifty farms. The rest of the ring has to wait."
     },
     {
       "id": "a7",

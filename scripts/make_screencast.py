@@ -237,9 +237,9 @@ def main() -> int:
     android_lines = [(row["t"], row["id"]) for row in json.loads((source / "android-captions.json").read_text())]
     a_start = max(0.0, android_lines[0][0] - 0.8)
     last_moment, last_id = android_lines[-1]
-    a_end = min(duration(android_video), last_moment + LEAD + seconds[last_id] + 1.5)
-    if a_end < last_moment + LEAD + seconds[last_id]:
-        raise RuntimeError("the Android recording ends before its last narration line does")
+    a_end = last_moment + LEAD + seconds[last_id] + 1.5
+    if duration(android_video) < last_moment - 5.0:
+        raise RuntimeError("the Android recording stops long before its last narration line starts")
     android_ass = Path("android.ass")
     write_ass(android_ass, {
         "Label": style(30, TEAL, 7, 760, 100, 170, bold=True),
@@ -247,12 +247,15 @@ def main() -> int:
     }, [(0.0, a_end - a_start, "Label", "ANDROID  ·  the release APK on an Android 15 emulator")]
         + caption_events(android_lines, captions, a_start, a_end))
     android = Path("android-part.mp4")
-    run("-ss", f"{a_start:.2f}", "-t", f"{a_end - a_start:.2f}", "-i", str(android_video),
+    # screenrecord stores no frames while the screen is still, so its file ends at the last change on
+    # screen: the last frame is held (tpad) for as long as the narration needs.
+    run("-ss", f"{a_start:.2f}", "-i", str(android_video),
         "-f", "lavfi", "-i", f"color=c={BACKGROUND}:s={WIDTH}x{HEIGHT}:r={FPS}",
         "-filter_complex",
-        f"[0:v]fps={FPS},scale=468:1040:flags=lanczos,pad=484:1056:8:8:color={FRAME}[phone];"
+        f"[0:v]fps={FPS},tpad=stop_mode=clone:stop_duration=60,scale=468:1040:flags=lanczos,"
+        f"pad=484:1056:8:8:color={FRAME}[phone];"
         f"[1:v][phone]overlay=150:12:shortest=1,subtitles={android_ass.name},{fades(a_end - a_start)}[v]",
-        "-map", "[v]", *ENCODE, android.name)
+        "-map", "[v]", "-t", f"{a_end - a_start:.2f}", *ENCODE, android.name)
     for moment, line_id in android_lines:
         timeline.append((clock + moment - a_start, line_id))
         track.place(clock + moment - a_start, line_id)
