@@ -20,7 +20,8 @@ class KernelTest {
 
     @Test
     fun hazardMatchesValuesQuotedInBoender2007() {
-        // Boender et al. 2007, Results: 2.1e-3 at 0 km, 1.6e-3 at 1 km, 6.1e-5 at 10 km (per day).
+        // Boender et al. 2007, Results: 2.1e-3 per day at 0 km and 1.6e-3 at 1 km; 6.1e-5 at 10 km follows
+        // from the infection probability of 4.6e-4 over 7.5 days that the paper gives for that distance.
         assertWithin(2.1e-3, kernel.hazardPerDay(0.0), 0.02, "h(0 km)")
         assertWithin(1.6e-3, kernel.hazardPerDay(1.0), 0.02, "h(1 km)")
         assertWithin(6.1e-5, kernel.hazardPerDay(10.0), 0.02, "h(10 km)")

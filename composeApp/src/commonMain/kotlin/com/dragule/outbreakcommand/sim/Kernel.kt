@@ -1,5 +1,6 @@
 package com.dragule.outbreakcommand.sim
 
+import kotlin.math.exp
 import kotlin.math.pow
 
 /**
@@ -19,15 +20,16 @@ data class Kernel(val h0PerDay: Double, val r0Km: Double, val alpha: Double) {
 
     /** Probability that a farm at [distanceKm] is infected over [infectiousDays] by one infectious farm. */
     fun infectionProbability(distanceKm: Double, infectiousDays: Double): Double =
-        1.0 - kotlin.math.exp(-hazardPerDay(distanceKm) * infectiousDays)
+        1.0 - exp(-hazardPerDay(distanceKm) * infectiousDays)
 
     companion object {
         /**
-         * Boender et al. (2007). The paper's text gives the kernel value at three distances:
-         * 2.1e-3 per day at 0 km, 1.6e-3 per day at 1 km and 6.1e-5 per day at 10 km, and a
-         * baseline hazard of 0.0020 per day in the sensitivity analysis. r0 and alpha appear only in
-         * Table 1 (an image). The values below are back-calculated from the three quoted rates;
-         * replace them with the Table 1 estimates once read from the paper (one line to change).
+         * The kernel of Boender et al. (2007), reproduced from the values in the paper's Results:
+         * 2.1e-3 per day next to an infected farm, 1.6e-3 per day at 1 km, and an infection
+         * probability of 4.6e-4 at 10 km over 7.5 days, which corresponds to 6.1e-5 per day.
+         * The three constants were calculated so that the kernel passes through those three values.
+         * The fitted parameters and their confidence intervals are in the paper's Table 1, which is
+         * published as an image; see docs/SCIENCE.md.
          */
         val BOENDER_2007: Kernel = Kernel(h0PerDay = 0.0021, r0Km = 1.774, alpha = 2.029)
     }
