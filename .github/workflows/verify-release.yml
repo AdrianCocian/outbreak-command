@@ -122,41 +122,63 @@ jobs:
             }
           }
 
-          # The game window is found by its title. Process.MainWindowTitle stays empty for the app folder's
-          # launcher, which hosts Java inside OutbreakCommand.exe, so it cannot be used for this check.
+          # The game window is found by its title among all visible top-level windows. Process.MainWindowTitle
+          # stays empty for the app folder's launcher, so it cannot be used for this check.
           Add-Type -TypeDefinition @"
           using System;
+          using System.Collections.Generic;
           using System.Runtime.InteropServices;
+          using System.Text;
           public static class NativeWindows {
-              [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-              public static extern IntPtr FindWindow(string className, string windowName);
+              private delegate bool EnumWindowsProc(IntPtr window, IntPtr parameter);
               [DllImport("user32.dll")]
-              public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+              private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr parameter);
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+              private static extern int GetWindowText(IntPtr window, StringBuilder text, int maxCount);
+              [DllImport("user32.dll")]
+              private static extern bool IsWindowVisible(IntPtr window);
+              [DllImport("user32.dll")]
+              private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+
+              /// Process ids of the visible top-level windows whose title is exactly [title].
+              public static uint[] OwnersOf(string title) {
+                  var owners = new List<uint>();
+                  EnumWindows((window, parameter) => {
+                      if (!IsWindowVisible(window)) return true;
+                      var text = new StringBuilder(256);
+                      GetWindowText(window, text, text.Capacity);
+                      if (text.ToString() == title) {
+                          uint processId;
+                          GetWindowThreadProcessId(window, out processId);
+                          owners.Add(processId);
+                      }
+                      return true;
+                  }, IntPtr.Zero);
+                  return owners.ToArray();
+              }
           }
           "@
 
           function Test-Window([System.Diagnostics.Process] $process, [string] $name, [string] $shot) {
-            $window = [IntPtr]::Zero
-            for ($i = 0; $i -lt 90 -and $window -eq [IntPtr]::Zero; $i++) {
+            $owners = @()
+            for ($i = 0; $i -lt 90 -and $owners.Count -eq 0; $i++) {
               Start-Sleep -Seconds 1
               if ($process.HasExited) { throw "$name exited with code $($process.ExitCode)" }
-              $window = [NativeWindows]::FindWindow($null, 'Outbreak Command')
+              $owners = @([NativeWindows]::OwnersOf('Outbreak Command'))
             }
-            if ($window -eq [IntPtr]::Zero) {
+            if ($owners.Count -eq 0) {
               Save-Screen $shot
               Stop-Process -Id $process.Id -Force
               throw "$name did not open the game window"
             }
-            $owner = [uint32] 0
-            [void] [NativeWindows]::GetWindowThreadProcessId($window, [ref] $owner)
-            $ownerName = (Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName
-            Write-Host "$name opened the window 'Outbreak Command', owned by $ownerName (process $owner)"
+            $ownerNames = ($owners | ForEach-Object { (Get-Process -Id $_ -ErrorAction SilentlyContinue).ProcessName }) -join ', '
+            Write-Host "$name opened the window 'Outbreak Command', owned by $ownerNames (process $($owners -join ', '))"
             Start-Sleep -Seconds 10
             if ($process.HasExited) { throw "$name exited with code $($process.ExitCode)" }
             Save-Screen $shot
             Stop-Process -Id $process.Id -Force
-            Stop-Process -Id $owner -Force -ErrorAction SilentlyContinue
-            for ($i = 0; $i -lt 30 -and [NativeWindows]::FindWindow($null, 'Outbreak Command') -ne [IntPtr]::Zero; $i++) {
+            $owners | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
+            for ($i = 0; $i -lt 30 -and @([NativeWindows]::OwnersOf('Outbreak Command')).Count -gt 0; $i++) {
               Start-Sleep -Seconds 1
             }
           }
