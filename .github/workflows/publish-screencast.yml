@@ -1,0 +1,44 @@
+# Attaches the narrated screencast, built by the Screencast workflow and reviewed before
+# publication, to release v1.0.1, and says in the release notes where it comes from.
+name: Publish screencast
+
+on:
+  push:
+    branches: [screencast-publish]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Attach the screencast to release v1.0.1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check that the file is the one that was reviewed
+        run: |
+          echo "16a377373acdb43decdf054c23030f7887c7cf3ce52bc1f6f23071427d8448c9  outbreak-command-screencast.mp4" | sha256sum --check
+
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.0.1 outbreak-command-screencast.mp4 --clobber --repo "$GITHUB_REPOSITORY"
+
+      - name: Say in the release notes where it comes from
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.0.1 --repo "$GITHUB_REPOSITORY" --json body --jq .body > notes.md
+          if ! grep -q 'outbreak-command-screencast.mp4' notes.md; then
+            sed -i 's/^All files are built by the `Release` workflow/The program files are built by the `Release` workflow/' notes.md
+            cat >> notes.md <<'EOF'
+
+          ## Screencast
+
+          `outbreak-command-screencast.mp4` is a 4-minute narrated screencast. It was recorded by the `Screencast` workflow on the `screencast` branch, which plays this release's APK on an Android 15 emulator and the same app on desktop in a virtual display. The narration is a synthetic voice (Kokoro text-to-speech).
+          EOF
+            gh release edit v1.0.1 --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          fi
+          cat notes.md
