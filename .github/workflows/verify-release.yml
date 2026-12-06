@@ -1,0 +1,293 @@
+# Downloads the files attached to the latest GitHub Release (or the tag given when started by hand)
+# and checks that each one starts and runs, the way a judge or a player would use it:
+#   - the APK on Android 7.0 (API 24, the oldest version the app supports) and Android 15 (API 35),
+#     installed on an emulator and played for three weeks by scripts/android_smoke_test.py;
+#   - the Windows app folder: the zip is unpacked and OutbreakCommand.exe started with its own Java;
+#   - the Windows, Linux and macOS jars, with Java 17, the oldest Java the README asks for.
+# Screenshots of every check are pushed to the release-check branch.
+# Start it from the Actions tab after publishing a release; it also runs when this file changes.
+name: Verify release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to check, for example v1.0.0 (leave empty for the latest release)
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: [".github/workflows/verify-release.yml"]
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  android:
+    name: APK on Android ${{ matrix.version }} (API ${{ matrix.api-level }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api-level: 24
+            version: "7.0"
+            target: default
+          - api-level: 35
+            version: "15"
+            target: google_apis
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 21 for the Android SDK tools
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Download the APK attached to the release
+        run: |
+          tag="${TAG:-$(gh release view --json tagName --jq .tagName)}"
+          echo "Checking release $tag"
+          gh release download "$tag" --pattern "*-android.apk" --dir dist
+          ls -la dist
+
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Install the APK and play three weeks
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          arch: x86_64
+          target: ${{ matrix.target }}
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 scripts/android_smoke_test.py dist/*-android.apk shots/android-api${{ matrix.api-level }}
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-check-android-api${{ matrix.api-level }}
+          path: shots/
+          if-no-files-found: ignore
+
+  windows:
+    name: Windows app folder and jar (Java 17)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Set up JDK 17 for the jar
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Download the Windows files attached to the release
+        shell: bash
+        run: |
+          tag="${TAG:-$(gh release view --json tagName --jq .tagName)}"
+          echo "Checking release $tag"
+          gh release download "$tag" --pattern "*-windows-x64.zip" --pattern "*-windows-x64-*.jar" --dir dist
+          ls -la dist
+
+      - name: Start the app folder and the jar, and check that the game window opens
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force -Path shots | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+
+          function Save-Screen([string] $path) {
+            try {
+              $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+              $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+              $g = [System.Drawing.Graphics]::FromImage($bmp)
+              $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+              $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+              Write-Host "saved $path"
+            } catch {
+              Write-Host "screenshot not available: $_"
+            }
+          }
+
+          function Test-Window([System.Diagnostics.Process] $process, [string] $name, [string] $shot) {
+            $title = ''
+            for ($i = 0; $i -lt 90 -and $title -ne 'Outbreak Command'; $i++) {
+              Start-Sleep -Seconds 1
+              $process.Refresh()
+              if ($process.HasExited) { throw "$name exited with code $($process.ExitCode)" }
+              $title = $process.MainWindowTitle
+            }
+            Write-Host "$name main window: '$title'"
+            Start-Sleep -Seconds 10
+            $process.Refresh()
+            if ($process.HasExited) { throw "$name exited with code $($process.ExitCode)" }
+            Save-Screen $shot
+            Stop-Process -Id $process.Id -Force
+            if ($title -ne 'Outbreak Command') { throw "$name did not open the game window" }
+          }
+
+          Expand-Archive -Path (Get-Item dist/*-windows-x64.zip).FullName -DestinationPath app
+          $exe = Get-ChildItem -Path app -Recurse -Filter OutbreakCommand.exe | Select-Object -First 1
+          Write-Host "Starting $($exe.FullName)"
+          $process = Start-Process -FilePath $exe.FullName -PassThru
+          Test-Window $process 'OutbreakCommand.exe' (Join-Path $PWD 'shots/windows-app-folder.png')
+
+          $java = Join-Path $env:JAVA_HOME 'bin/java.exe'
+          $jar = (Get-Item dist/*-windows-x64-*.jar).FullName
+          Write-Host "Starting $java -jar $jar"
+          $process = Start-Process -FilePath $java -ArgumentList @('-jar', "`"$jar`"") -PassThru -NoNewWindow -RedirectStandardError shots/windows-jar-stderr.txt
+          Test-Window $process 'java -jar' (Join-Path $PWD 'shots/windows-jar.png')
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-check-windows
+          path: shots/
+          if-no-files-found: ignore
+
+  linux:
+    name: Linux jar (Java 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install a virtual display
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb x11-utils imagemagick
+
+      - name: Download the Linux jar attached to the release
+        run: |
+          tag="${TAG:-$(gh release view --json tagName --jq .tagName)}"
+          echo "Checking release $tag"
+          gh release download "$tag" --pattern "*-linux-x64-*.jar" --dir dist
+          ls -la dist
+
+      - name: Start the jar and check that the game window opens
+        run: |
+          mkdir -p shots
+          Xvfb :99 -screen 0 1400x900x24 &
+          export DISPLAY=:99
+          sleep 2
+          java -version
+          java -jar dist/*-linux-x64-*.jar > shots/linux-jar.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 90); do
+            if xwininfo -root -tree | grep -q '"Outbreak Command"'; then break; fi
+            kill -0 "$pid" 2>/dev/null || { cat shots/linux-jar.log; echo "the jar exited"; exit 1; }
+            sleep 1
+          done
+          sleep 10
+          kill -0 "$pid" 2>/dev/null || { cat shots/linux-jar.log; echo "the jar exited"; exit 1; }
+          xwininfo -root -tree | grep '"Outbreak Command"' || { cat shots/linux-jar.log; echo "no game window"; exit 1; }
+          import -window root shots/linux-jar.png
+          kill "$pid"
+          cat shots/linux-jar.log
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-check-linux
+          path: shots/
+          if-no-files-found: ignore
+
+  macos:
+    name: macOS jar (Java 17, Apple silicon)
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Download the macOS jar attached to the release
+        run: |
+          tag="${TAG:-$(gh release view --json tagName --jq .tagName)}"
+          echo "Checking release $tag"
+          gh release download "$tag" --pattern "*-macos-arm64-*.jar" --dir dist
+          ls -la dist
+
+      - name: Start the jar and check that the game window opens
+        run: |
+          mkdir -p shots
+          cat > windows.swift <<'EOF'
+          import CoreGraphics
+          let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+          for w in list {
+              let pid = w[kCGWindowOwnerPID as String] as? Int ?? -1
+              let owner = w[kCGWindowOwnerName as String] as? String ?? ""
+              let bounds = w[kCGWindowBounds as String] as? [String: Any] ?? [:]
+              print("\(pid) \(owner) \(bounds["Width"] ?? 0)x\(bounds["Height"] ?? 0)")
+          }
+          EOF
+          java -version
+          java -jar dist/*-macos-arm64-*.jar > shots/macos-jar.log 2>&1 &
+          pid=$!
+          sleep 40
+          kill -0 "$pid" 2>/dev/null || { cat shots/macos-jar.log; echo "the jar exited"; exit 1; }
+          swift windows.swift > shots/macos-windows.txt || echo "window list not available"
+          cat shots/macos-windows.txt
+          screencapture -x shots/macos-jar.png || echo "screenshot not available"
+          kill "$pid"
+          cat shots/macos-jar.log
+          if [ -s shots/macos-windows.txt ]; then
+            grep -q "^$pid " shots/macos-windows.txt || { echo "no window belongs to the jar's process"; exit 1; }
+            echo "the jar's process owns an on-screen window"
+          else
+            echo "this runner lists no on-screen windows; checked only that the jar keeps running"
+          fi
+
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: release-check-macos
+          path: shots/
+          if-no-files-found: ignore
+
+  publish:
+    name: Publish the screenshots to the release-check branch
+    needs: [android, windows, linux, macos]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download the screenshots of all jobs
+        uses: actions/download-artifact@v5
+        with:
+          pattern: release-check-*
+          path: shots
+
+      - name: Push them as a single commit
+        run: |
+          cd shots
+          git init -q -b release-check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Release files checked by the Verify release workflow at ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" release-check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
