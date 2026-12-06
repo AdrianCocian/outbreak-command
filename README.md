@@ -124,7 +124,7 @@ composeApp/src/desktopTest/   ScreenshotGenerator
 ESSAY.md                      the contest essay
 docs/                         SCIENCE.md, RELEASE_NOTES.md, screenshots
 scripts/                      shared_code_share.py, android_smoke_test.py
-.github/workflows/            ci.yml, release.yml
+.github/workflows/            ci.yml, release.yml, verify-release.yml
 ```
 
 ## AI assistance
