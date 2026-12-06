@@ -1,0 +1,4 @@
+duration_seconds=256.1
+android_seconds=123.8
+desktop_seconds=85.8
+speech_seconds=161.0
