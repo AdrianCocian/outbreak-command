@@ -26,7 +26,7 @@ The desktop images are rendered off-screen by `ScreenshotGenerator`; the Android
 
 > Submitted to the Kotlin Multiplatform Contest 2026–27. Created for the contest, during the contest period. The contest essay is in [ESSAY.md](ESSAY.md). Licence: MIT.
 >
-> Screencast (4 minutes, 9 MB): [outbreak-command-screencast.mp4](https://github.com/AdrianCocian/outbreak-command/releases/download/v1.0.1/outbreak-command-screencast.mp4), attached to the latest release. It was recorded automatically on an Android 15 emulator and on desktop; the narration is a synthetic voice.
+> Screencast (4 minutes): [watch it on YouTube](https://youtu.be/Jq1OhG2pbPw), or download [outbreak-command-screencast.mp4](https://github.com/AdrianCocian/outbreak-command/releases/download/v1.0.1/outbreak-command-screencast.mp4) (9 MB) from the latest release. It was recorded automatically on an Android 15 emulator and on desktop; the narration is a synthetic voice.
 
 ## Download and run
 
