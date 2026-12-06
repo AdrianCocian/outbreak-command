@@ -11,3 +11,7 @@ Outbreak Command is an avian-influenza outbreak-response simulator for Android a
 | macOS (Apple silicon), with Java 17 or newer | `OutbreakCommand-macos-arm64-….jar` | `java -jar` followed by the file name. |
 
 All files are built by the `Release` workflow of this repository from the tagged source.
+
+## Changes
+
+1.0.1: the debrief text uses the singular where it should ("over 1 week", not "over 1 weeks"). The simulation and its numbers are unchanged.

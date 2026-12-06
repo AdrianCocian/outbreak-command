@@ -5,6 +5,7 @@ import com.dragule.outbreakcommand.sim.Policy
 import com.dragule.outbreakcommand.sim.Runs
 import com.dragule.outbreakcommand.sim.Scenario
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class InterpretationTest {
@@ -23,6 +24,13 @@ class InterpretationTest {
             text.contains("3 km and 5 km rings gave identical results"),
             "capacity-bound rings should be explained",
         )
+
+        val unlimited = Policy.UNLIMITED_CAPACITY
+        val bestCase = Runs.runFixedPolicy(scenario, Policy.ring(5.0, unlimited), label = "Your decisions")
+        val bestCaseText = Interpretation.lines(bestCase, Runs.standardComparison(scenario, unlimited))
+            .joinToString("\n")
+        assertTrue(bestCaseText.contains("over 1 week,"), "a one-week game should read in the singular")
+        assertFalse(bestCaseText.contains("1 weeks"), bestCaseText)
     }
 
     @Test

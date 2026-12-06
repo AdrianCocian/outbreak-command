@@ -45,8 +45,9 @@ object Interpretation {
             yours.contained -> "and the outbreak ended."
             else -> "and the outbreak was still active when you stopped."
         }
-        return "Your decisions: ${yours.farmsEverInfected} farms were infected and ${yours.farmsLost} were lost in " +
-            "total (${yours.farmsCulledUninfected} culled without being infected), over ${yours.weeks} weeks, $ending"
+        return "Your decisions: ${count(yours.farmsEverInfected, "farm was", "farms were")} infected and " +
+            "${count(yours.farmsLost, "was", "were")} lost in total (${yours.farmsCulledUninfected} culled without " +
+            "being infected), over ${count(yours.weeks, "week", "weeks")}, $ending"
     }
 
     private fun bestStrategies(fewestInfected: Summary, fewestLost: Summary): String {
@@ -63,11 +64,12 @@ object Interpretation {
 
     private fun withoutCulling(none: Summary): String {
         val ending = if (none.contained) {
-            "before the epidemic burnt out after ${none.weeks} weeks"
+            "before the epidemic burnt out after ${count(none.weeks, "week", "weeks")}"
         } else {
-            "and the epidemic would still be running after ${none.weeks} weeks"
+            "and the epidemic would still be running after ${count(none.weeks, "week", "weeks")}"
         }
-        return "Without any culling, ${none.farmsEverInfected} farms would have been infected $ending: the " +
+        return "Without any culling, ${count(none.farmsEverInfected, "farm", "farms")} would have been infected " +
+            "$ending: the " +
             "poultry-dense area is above the critical farm density, so the virus keeps spreading until most " +
             "farms there have been infected."
     }
@@ -83,4 +85,8 @@ object Interpretation {
             "With your capacity the 5 km ring differed from the 3 km ring: ${ring5.farmsEverInfected} versus " +
                 "${ring3.farmsEverInfected} infected, ${ring5.farmsLost} versus ${ring3.farmsLost} lost."
         }
+
+    /** "1 week", "3 weeks": the number followed by the singular or the plural form. */
+    private fun count(number: Int, singular: String, plural: String): String =
+        "$number ${if (number == 1) singular else plural}"
 }
