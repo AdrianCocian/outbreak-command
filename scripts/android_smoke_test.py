@@ -23,6 +23,9 @@ ACTIVITY = f"{PACKAGE}/.MainActivity"
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 # Title of Android's "app isn't responding" dialog, in its different spellings across versions.
 NOT_RESPONDING = re.compile(r"(isn't|isn’t|is not) responding")
+# Home-screen apps of the emulator images used in CI. The app is started directly, so the home screen is
+# not needed, and on a slow emulator it is the app that most often stops responding.
+LAUNCHERS = ("com.google.android.apps.nexuslauncher", "com.android.launcher3")
 
 
 def adb(*args: str, binary: bool = False) -> bytes | str:
@@ -69,19 +72,28 @@ def swipe(direction: str) -> None:
 
 
 def dismiss_other_apps_not_responding(nodes: list[ET.Element]) -> bool:
-    """Taps "Wait" when a slow emulator shows a "not responding" dialog for another app, such as
-    the system launcher. Returns True if it did. A dialog about this app is a failure, not noise."""
+    """Closes another app, such as the system launcher, when a slow emulator shows a "not responding"
+    dialog for it. Returns True if it did. A dialog about this app is a failure, not noise."""
     titles = [node.get("text", "") for node in nodes if NOT_RESPONDING.search(node.get("text", ""))]
     if not titles:
         return False
     if any(APP_NAME in title for title in titles):
         raise RuntimeError(f"the app is not responding: {titles}")
-    wait = next((node for node in nodes if node.get("text", "") == "Wait"), None)
-    if wait is None:
+    labels = ("Close app", "OK", "Wait")
+    button = next((node for label in labels for node in nodes if node.get("text", "") == label), None)
+    if button is None:
         return False
-    print(f"dismissing a dialog of another app: {titles[0]}")
-    tap(wait)
+    print(f"answering {button.get('text')!r} to a dialog of another app: {titles[0]}")
+    tap(button)
     return True
+
+
+def disable_launchers() -> None:
+    """Turns off the home-screen app, which the test does not use, so that it cannot stop responding."""
+    for package in LAUNCHERS:
+        result = subprocess.run(["adb", "shell", "pm", "disable-user", "--user", "0", package],
+                                capture_output=True, text=True)
+        print(f"{package}: {(result.stdout + result.stderr).strip() or 'not installed'}")
 
 
 def screen_nodes() -> list[ET.Element]:
@@ -148,6 +160,7 @@ def main() -> int:
     output = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("composeApp/build/android-screens")
     output.mkdir(parents=True, exist_ok=True)
 
+    disable_launchers()
     adb("install", "-r", str(apk))
     adb("logcat", "-c")
     adb("shell", "am", "start", "-W", "-n", ACTIVITY)
