@@ -18,8 +18,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 PACKAGE = "com.dragule.outbreakcommand"
+APP_NAME = "Outbreak Command"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
+# Title of Android's "app isn't responding" dialog, in its different spellings across versions.
+NOT_RESPONDING = re.compile(r"(isn't|isn’t|is not) responding")
 
 
 def adb(*args: str, binary: bool = False) -> bytes | str:
@@ -65,8 +68,34 @@ def swipe(direction: str) -> None:
     time.sleep(1.0)
 
 
+def dismiss_other_apps_not_responding(nodes: list[ET.Element]) -> bool:
+    """Taps "Wait" when a slow emulator shows a "not responding" dialog for another app, such as
+    the system launcher. Returns True if it did. A dialog about this app is a failure, not noise."""
+    titles = [node.get("text", "") for node in nodes if NOT_RESPONDING.search(node.get("text", ""))]
+    if not titles:
+        return False
+    if any(APP_NAME in title for title in titles):
+        raise RuntimeError(f"the app is not responding: {titles}")
+    wait = next((node for node in nodes if node.get("text", "") == "Wait"), None)
+    if wait is None:
+        return False
+    print(f"dismissing a dialog of another app: {titles[0]}")
+    tap(wait)
+    return True
+
+
+def screen_nodes() -> list[ET.Element]:
+    """The nodes of the current screen, once any "not responding" dialog of another app is gone."""
+    nodes = ui_nodes()
+    for _ in range(3):
+        if not dismiss_other_apps_not_responding(nodes):
+            break
+        nodes = ui_nodes()
+    return nodes
+
+
 def find(text: str, exact: bool = True) -> ET.Element | None:
-    for node in ui_nodes():
+    for node in screen_nodes():
         label = node.get("text", "")
         if (label == text) if exact else (text in label):
             return node
@@ -138,7 +167,7 @@ def main() -> int:
         wait_for(f"Week {week} of 20")
     screenshot(output, "android-3-game-week3")
 
-    switches = [node for node in ui_nodes() if node.get("checkable") == "true"]
+    switches = [node for node in screen_nodes() if node.get("checkable") == "true"]
     if not switches:
         raise RuntimeError("the risk-map switch is not on screen")
     tap(switches[0])

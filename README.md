@@ -65,7 +65,7 @@ Or build the APK only with `./gradlew :composeApp:assembleDebug` (output in `com
 ./gradlew ktlintCheck                 # Kotlin coding conventions (ktlint, IntelliJ IDEA code style)
 ```
 
-The CI workflow runs both on every push, builds the Android APK and the desktop app on Linux and Windows, renders every screen off-screen, and installs the APK on an Android 15 emulator where a script plays three weeks through the real UI.
+The CI workflow runs both on every push, builds the Android APK and the desktop app on Linux and Windows, renders every screen off-screen, and installs the APK on an Android 15 emulator where a script plays three weeks through the real UI. After a release, the Verify release workflow downloads the published files and starts each one: the APK on Android 7.0 and Android 15 emulators, where the same script plays three weeks; the unzipped Windows app; and the Windows, Linux and macOS jars with Java 17.
 
 ## Try the key features in three minutes
 

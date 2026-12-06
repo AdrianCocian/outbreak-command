@@ -122,21 +122,43 @@ jobs:
             }
           }
 
+          # The game window is found by its title. Process.MainWindowTitle stays empty for the app folder's
+          # launcher, which hosts Java inside OutbreakCommand.exe, so it cannot be used for this check.
+          Add-Type -TypeDefinition @"
+          using System;
+          using System.Runtime.InteropServices;
+          public static class NativeWindows {
+              [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+              public static extern IntPtr FindWindow(string className, string windowName);
+              [DllImport("user32.dll")]
+              public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+          }
+          "@
+
           function Test-Window([System.Diagnostics.Process] $process, [string] $name, [string] $shot) {
-            $title = ''
-            for ($i = 0; $i -lt 90 -and $title -ne 'Outbreak Command'; $i++) {
+            $window = [IntPtr]::Zero
+            for ($i = 0; $i -lt 90 -and $window -eq [IntPtr]::Zero; $i++) {
               Start-Sleep -Seconds 1
-              $process.Refresh()
               if ($process.HasExited) { throw "$name exited with code $($process.ExitCode)" }
-              $title = $process.MainWindowTitle
+              $window = [NativeWindows]::FindWindow($null, 'Outbreak Command')
             }
-            Write-Host "$name main window: '$title'"
+            if ($window -eq [IntPtr]::Zero) {
+              Save-Screen $shot
+              Stop-Process -Id $process.Id -Force
+              throw "$name did not open the game window"
+            }
+            $owner = [uint32] 0
+            [void] [NativeWindows]::GetWindowThreadProcessId($window, [ref] $owner)
+            $ownerName = (Get-Process -Id $owner -ErrorAction SilentlyContinue).ProcessName
+            Write-Host "$name opened the window 'Outbreak Command', owned by $ownerName (process $owner)"
             Start-Sleep -Seconds 10
-            $process.Refresh()
             if ($process.HasExited) { throw "$name exited with code $($process.ExitCode)" }
             Save-Screen $shot
             Stop-Process -Id $process.Id -Force
-            if ($title -ne 'Outbreak Command') { throw "$name did not open the game window" }
+            Stop-Process -Id $owner -Force -ErrorAction SilentlyContinue
+            for ($i = 0; $i -lt 30 -and [NativeWindows]::FindWindow($null, 'Outbreak Command') -ne [IntPtr]::Zero; $i++) {
+              Start-Sleep -Seconds 1
+            }
           }
 
           Expand-Archive -Path (Get-Item dist/*-windows-x64.zip).FullName -DestinationPath app
