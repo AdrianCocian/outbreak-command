@@ -1,4 +1,5 @@
-# Shared tests, both target builds and the coding-conventions check on every push and pull request.
+# Shared tests, both target builds, a run on a real Android emulator and the coding-conventions
+# check, on every push and pull request.
 name: CI
 
 on:
@@ -110,6 +111,50 @@ jobs:
           name: screenshots-windows
           path: composeApp/build/screenshots/
 
+  android:
+    name: Android emulator (install, play three weeks, debrief)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Android debug APK
+        run: ./gradlew :composeApp:assembleDebug --stacktrace
+
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Play the game on Android 15
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 scripts/android_smoke_test.py composeApp/build/outputs/apk/debug/composeApp-debug.apk composeApp/build/screenshots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenshots-android
+          path: composeApp/build/screenshots/
+          if-no-files-found: ignore
+
   lint:
     name: Kotlin coding conventions (ktlint)
     runs-on: ubuntu-latest
@@ -128,3 +173,30 @@ jobs:
 
       - name: ktlint
         run: ./gradlew ktlintCheck
+
+  screenshots:
+    name: Publish the rendered screens to the ci-screenshots branch
+    needs: [build, windows, android]
+    if: always() && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download the screenshots of all jobs
+        uses: actions/download-artifact@v5
+        with:
+          pattern: screenshots-*
+          path: shots
+
+      - name: Push them as a single commit
+        run: |
+          cd shots
+          git init -q -b ci-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -q -m "Screens rendered by CI for ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-screenshots
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
