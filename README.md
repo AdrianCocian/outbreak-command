@@ -24,7 +24,7 @@ It is a teaching simulation on an invented map, not a forecasting tool.
 
 The desktop images are rendered off-screen by `ScreenshotGenerator`; the Android images are screenshots taken on the Android 15 emulator in CI while a script plays the game. On both platforms the same seed gives the same outbreak: after three weeks of the default game, Android and desktop both show 23 farms detected and 10 culled.
 
-> Submitted to the Kotlin Multiplatform Contest 2026–27. Created for the contest, during the contest period. Licence: MIT.
+> Submitted to the Kotlin Multiplatform Contest 2026–27. Created for the contest, during the contest period. The contest essay is in [ESSAY.md](ESSAY.md). Licence: MIT.
 
 ## Download and run
 
@@ -121,6 +121,7 @@ composeApp/src/commonTest/    KernelTest, CountyTest, SimulatorTest, PolicyTest,
 composeApp/src/androidMain/   MainActivity, AndroidManifest, launcher icon
 composeApp/src/desktopMain/   Main
 composeApp/src/desktopTest/   ScreenshotGenerator
+ESSAY.md                      the contest essay
 docs/                         SCIENCE.md, RELEASE_NOTES.md, screenshots
 scripts/                      shared_code_share.py, android_smoke_test.py
 .github/workflows/            ci.yml, release.yml
@@ -128,7 +129,7 @@ scripts/                      shared_code_share.py, android_smoke_test.py
 
 ## AI assistance
 
-This project was built with heavy AI assistance, and that should be plain. I am a veterinarian and a PhD student in veterinary public health; this is my first Kotlin project. The idea came out of a conversation with Claude (Anthropic) about what someone in my field could build for this contest; of the ideas discussed, I chose the outbreak simulator built on the model of Boender et al. Claude, working in Claude Code, then wrote most of the Kotlin code, the tests and the build and CI configuration; its commits are marked as such in the Git history. The statements taken from Boender et al. (2007) were checked against the open-access full text, and everything that is not from the paper is labelled as an assumption in the app and in `docs/SCIENCE.md`.
+This project was built with heavy AI assistance, and that should be plain. I am a veterinarian and a PhD student in veterinary public health, and my programming is mainly Python, for research. The idea came out of a conversation with Claude (Anthropic) about what someone in my field could build for this contest; of the ideas discussed, I chose the outbreak simulator built on the model of Boender et al. Claude, working in Claude Code, then wrote most of the Kotlin code, the tests and the build and CI configuration; its commits are marked as such in the Git history. The statements taken from Boender et al. (2007) were checked against the open-access full text, and everything that is not from the paper is labelled as an assumption in the app and in `docs/SCIENCE.md`.
 
 ## Acknowledgements
 
