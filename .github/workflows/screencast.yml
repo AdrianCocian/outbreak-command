@@ -1,6 +1,8 @@
 # Records the screencast from the real app: the release APK played on an Android 15 emulator
 # (scripts/android_demo.py) and the shared UI played in a desktop window with the real mouse
-# (DesktopDemo, in desktopTest), then joins both with captions (scripts/make_screencast.py).
+# (DesktopDemo, in desktopTest), then joins both with captions, cards and the narration
+# (scripts/make_screencast.py). Both demos keep pace with the narration in screencast/narration,
+# which scripts/make_narration.py synthesises from screencast/script.json.
 # The result is pushed to the screencast-output branch.
 name: Screencast
 
@@ -50,7 +52,7 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/android_demo.py dist/*-android.apk out
+          script: python3 scripts/android_demo.py dist/*-android.apk out screencast/narration/durations.tsv
 
       - name: Upload the recording
         if: always()
@@ -85,6 +87,7 @@ jobs:
       - name: Play the demo in a 1180x780 display and record it
         run: |
           mkdir -p out
+          cp screencast/narration/durations.tsv out/narration-durations.tsv
           Xvfb :99 -screen 0 1180x780x24 &
           export DISPLAY=:99
           sleep 2
@@ -110,7 +113,7 @@ jobs:
           if-no-files-found: ignore
 
   assemble:
-    name: Join both recordings with captions
+    name: Join both recordings with captions and narration
     needs: [android, desktop]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -130,11 +133,11 @@ jobs:
           merge-multiple: true
 
       - name: Assemble the screencast
-        run: python3 scripts/make_screencast.py parts screencast
+        run: python3 scripts/make_screencast.py parts built
 
       - name: Push it to the screencast-output branch
         run: |
-          cd screencast
+          cd built
           rm -rf work
           git init -q -b screencast-output
           git config user.name "github-actions[bot]"

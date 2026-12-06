@@ -22,6 +22,7 @@ import javax.swing.SwingUtilities
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.test.Test
 
 /**
@@ -29,8 +30,10 @@ import kotlin.test.Test
  * screencast. The window is 1180 x 780 dp, undecorated, at the top-left corner of the screen;
  * the screencast workflow records that part of the screen with ffmpeg while this runs.
  *
- * It writes the time of every caption to desktop-captions.tsv in the directory named by the
- * environment variable OUTBREAK_DEMO_DIR, and only runs when that variable is set.
+ * The demo keeps pace with the narration: before a new line starts, it waits until the previous one
+ * has been spoken. It reads how long each line lasts from narration-durations.tsv, and writes the
+ * moment each line starts to desktop-captions.tsv, both in the directory named by the environment
+ * variable OUTBREAK_DEMO_DIR. It only runs when that variable is set.
  */
 class DesktopDemo {
     @Test
@@ -39,7 +42,7 @@ class DesktopDemo {
         System.setProperty("java.awt.headless", "false")
         val output = File(directory).apply { mkdirs() }
         val controller = GameController()
-        val captions = mutableListOf<String>()
+        val narration = Narration(File(output, "narration-durations.tsv"))
         var failure: Throwable? = null
 
         application(exitProcessOnExit = false) {
@@ -56,7 +59,7 @@ class DesktopDemo {
                 App(controller)
                 LaunchedEffect(Unit) {
                     try {
-                        withContext(Dispatchers.IO) { DemoScript(window, controller, captions).run() }
+                        withContext(Dispatchers.IO) { DemoScript(window, controller, narration).run() }
                     } catch (error: Throwable) {
                         failure = error
                     } finally {
@@ -66,7 +69,7 @@ class DesktopDemo {
             }
         }
 
-        File(output, "desktop-captions.tsv").writeText(captions.joinToString(separator = "\n", postfix = "\n"))
+        File(output, "desktop-captions.tsv").writeText(narration.started.joinToString(separator = "\n", postfix = "\n"))
         failure?.let { throw it }
     }
 
@@ -74,6 +77,39 @@ class DesktopDemo {
         const val OUTPUT_DIRECTORY_VARIABLE = "OUTBREAK_DEMO_DIR"
         const val WINDOW_WIDTH = 1180
         const val WINDOW_HEIGHT = 780
+    }
+}
+
+/** The narration lines: how long each one lasts, and when each one started in this run. */
+private class Narration(durations: File) {
+    private val millis: Map<String, Long> =
+        durations.readLines().filter { it.isNotBlank() }.associate { row ->
+            val (id, seconds) = row.split('\t')
+            id to (seconds.toDouble() * 1000).roundToLong()
+        }
+    private var busyUntil = 0L
+
+    /** One row per line: the time it started, in milliseconds since the epoch, and its id. */
+    val started = mutableListOf<String>()
+
+    /** Starts the line [id], once the previous line has been spoken. */
+    fun say(id: String) {
+        finish()
+        val now = System.currentTimeMillis()
+        started += "$now\t$id"
+        busyUntil = now + LEAD_MILLIS + millis.getValue(id) + GAP_MILLIS
+        println("line $id")
+    }
+
+    /** Waits until the current line has been spoken, plus [extraSeconds]. */
+    fun finish(extraSeconds: Double = 0.0) {
+        val delay = busyUntil + (extraSeconds * 1000).roundToLong() - System.currentTimeMillis()
+        if (delay > 0) Thread.sleep(delay)
+    }
+
+    private companion object {
+        const val LEAD_MILLIS = 300L
+        const val GAP_MILLIS = 500L
     }
 }
 
@@ -85,7 +121,7 @@ class DesktopDemo {
 private class DemoScript(
     private val window: ComposeWindow,
     private val controller: GameController,
-    private val captions: MutableList<String>,
+    private val narration: Narration,
 ) {
     private val robot = Robot()
     private var origin = Point(0, 0)
@@ -95,56 +131,50 @@ private class DemoScript(
         SwingUtilities.invokeAndWait { origin = window.contentPane.locationOnScreen }
         robot.mouseMove(origin.x + 640, origin.y + 420)
 
-        caption("The same app on desktop: one Compose UI in commonMain, laid out for a wide window.")
-        hold(6.0)
+        // The same app, in the wide layout.
+        narration.say("d1")
+        hold(3.5)
         click(START_OUTBREAK)
-        caption("Map and decisions side by side. Week 0: one confirmed farm.")
-        hold(5.0)
+        narration.finish(extraSeconds = 1.0)
 
+        // The risk map, without a ring and with rings of 1 km and 3 km.
         click(RISK_MAP_SWITCH) { controller.riskMapVisible }
-        caption(
-            "Risk map: each farm's local reproduction number R, as in Boender et al. (2007). " +
-                "Purple farms have R above 1.",
-        )
-        hold(8.0)
+        narration.say("d3")
+        narration.finish()
         click(RING_1_KM) { controller.policy.ringRadiusKm == 1.0 }
-        caption("With a 1 km ring around the detected farm, most purple farms stay purple.")
-        hold(7.0)
+        narration.say("d4")
+        narration.finish(extraSeconds = 1.5)
         click(RING_3_KM) { controller.policy.ringRadiusKm == 3.0 }
-        caption("With a 3 km ring, no farm keeps R above 1, at the cost of culling every farm inside it.")
-        hold(7.0)
+        narration.say("d5")
+        narration.finish(extraSeconds = 1.0)
 
+        // The paper's best case: unlimited capacity and a 5 km ring.
         click(RING_NONE) { controller.policy.ringRadiusKm == 0.0 }
         click(RISK_MAP_SWITCH) { !controller.riskMapVisible }
-        caption("The paper's best case: no limit on culling capacity and a 5 km ring.")
+        narration.say("d6")
         click(NO_LIMIT) { controller.policy.weeklyCullCapacity == Policy.UNLIMITED_CAPACITY }
         click(RING_5_KM) { controller.policy.ringRadiusKm == 5.0 }
-        hold(3.0)
+        narration.finish()
         click(ADVANCE_ONE_WEEK) { controller.week == 1 }
-        caption("Over in one week: no infected farm is left.")
-        hold(4.0)
+        narration.say("d7")
+        narration.finish(extraSeconds = 1.0)
+
+        // The debrief and its reading of the numbers.
         click(SEE_THE_DEBRIEF, searchVertically = true) { controller.debrief != null }
-        caption(
-            "Debrief: 3 farms infected, 289 farms lost. Five fixed strategies are replayed on the same " +
-                "outbreak, at the same capacity.",
-        )
-        hold(9.0)
+        narration.say("d8")
+        narration.finish(extraSeconds = 1.0)
         scroll(DEBRIEF_TEXT, notches = 6)
-        caption("Reading the numbers: the trade-off in plain words.")
-        hold(7.0)
+        narration.say("d9")
+        narration.finish(extraSeconds = 1.0)
 
+        // The science screen.
         click(THE_SCIENCE)
-        caption("The science screen separates what comes from the paper from the game's own assumptions.")
-        hold(4.0)
+        narration.say("d10")
         repeat(3) {
+            hold(2.0)
             scroll(SCIENCE_TEXT, notches = 5)
-            hold(3.0)
         }
-    }
-
-    private fun caption(text: String) {
-        captions += "${System.currentTimeMillis()}\t$text"
-        println("caption: $text")
+        narration.finish(extraSeconds = 2.0)
     }
 
     private fun hold(seconds: Double) = Thread.sleep((seconds * 1000).roundToInt().toLong())

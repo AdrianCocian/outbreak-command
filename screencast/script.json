@@ -1,0 +1,109 @@
+{
+  "narration": {
+    "engine": "kokoro-onnx 0.6.1 (MIT), model Kokoro v1.0 (Apache 2.0)",
+    "model": "kokoro-v1.0.onnx",
+    "voices": "voices-v1.0.bin",
+    "voice": "af_heart",
+    "language": "en-us",
+    "speed": 1.08
+  },
+  "lines": [
+    {
+      "id": "title",
+      "voice": "Outbreak Command is an avian influenza outbreak response simulator for Android and desktop, built with Kotlin Multiplatform. The epidemic follows a published model, fitted to the 2003 H7N7 epidemic in the Netherlands."
+    },
+    {
+      "id": "a1",
+      "caption": "You are the county veterinarian. Highly pathogenic avian influenza has just been confirmed on a poultry farm. Every turn is one week.",
+      "voice": "You are the county veterinarian. Highly pathogenic avian influenza has just been confirmed on a poultry farm. Every turn is one week."
+    },
+    {
+      "id": "a2",
+      "caption": "Week 0: one farm is confirmed (red). Two others are already infected, but they look as healthy as the grey farms.",
+      "voice": "Week zero. One farm is confirmed, in red. Two others are already infected, but they look as healthy as the grey farms."
+    },
+    {
+      "id": "a3",
+      "caption": "Each week you decide what to cull: the detected farms, plus an optional ring of 1, 3 or 5 km, within your teams' weekly capacity.",
+      "voice": "Each week you decide what to cull: the detected farms, plus an optional ring of one, three or five kilometres, within your teams' weekly capacity."
+    },
+    {
+      "id": "a4",
+      "caption": "Defaults: detected farms only, no ring, 50 farms a week. Each tap simulates one week of spread.",
+      "voice": "Start with the defaults: detected farms only, no ring, fifty farms a week. Each tap simulates one week of spread."
+    },
+    {
+      "id": "a5",
+      "caption": "After three weeks: 23 farms detected, 10 culled. The same seed gives the same outbreak on Android and desktop.",
+      "voice": "After three weeks, twenty-three farms are detected and ten are culled. The same seed gives the same outbreak on Android and on desktop."
+    },
+    {
+      "id": "a6",
+      "caption": "Add a 3 km ring. Culling stops at the weekly capacity of 50 farms; the rest of the ring waits.",
+      "voice": "Now add a three kilometre ring. Culling stops at the weekly capacity of fifty farms. The rest of the ring has to wait."
+    },
+    {
+      "id": "a7",
+      "caption": "The debrief reveals what you could not see: latent farms (amber) and infectious farms not yet detected (orange).",
+      "voice": "The debrief reveals what you could not see: latent farms in amber, and infectious farms not yet detected, in orange."
+    },
+    {
+      "id": "a8",
+      "caption": "Five fixed strategies are replayed on the same outbreak, with the same random draws. The fewest infections and the fewest farms lost come from different strategies.",
+      "voice": "Five fixed strategies are replayed on the same outbreak, with the same random draws. The fewest infections and the fewest farms lost come from different strategies."
+    },
+    {
+      "id": "d1",
+      "caption": "The same app on desktop: the same Compose UI, from the same shared code, in a wide layout.",
+      "voice": "The same app on desktop: the same Compose user interface, from the same shared code, in a wide layout."
+    },
+    {
+      "id": "d3",
+      "caption": "Risk map: each farm's local reproduction number, the method of Boender et al. (2007). A purple farm, once infected, is expected to infect more than one other farm.",
+      "voice": "The risk map shows each farm's local reproduction number, the method of Boonder and colleagues. A purple farm, once infected, is expected to infect more than one other farm."
+    },
+    {
+      "id": "d4",
+      "caption": "With a 1 km ring culled at once, most purple farms stay purple.",
+      "voice": "With a one kilometre ring culled at once, most purple farms stay purple."
+    },
+    {
+      "id": "d5",
+      "caption": "With a 3 km ring, in this county, no farm stays above 1, at the price of culling every farm inside the ring.",
+      "voice": "With a three kilometre ring, in this county, no farm stays above one, at the price of culling every farm inside the ring."
+    },
+    {
+      "id": "d6",
+      "caption": "The best case considered in the paper: unlimited culling capacity and a 5 km ring.",
+      "voice": "Now the best case considered in the paper: unlimited culling capacity, and a five kilometre ring."
+    },
+    {
+      "id": "d7",
+      "caption": "The outbreak is over in one week.",
+      "voice": "The outbreak is over in one week."
+    },
+    {
+      "id": "d8",
+      "caption": "3 farms infected, 289 lost: the ring culled 286 farms that were never infected.",
+      "voice": "Three farms were infected, but two hundred and eighty-nine were lost. The ring culled two hundred and eighty-six farms that were never infected."
+    },
+    {
+      "id": "d9",
+      "caption": "The debrief reads the numbers in plain words: which measure should a county veterinarian minimise, and who decides?",
+      "voice": "The debrief reads the numbers in plain words. Which measure should a county veterinarian minimise, and who decides?"
+    },
+    {
+      "id": "d10",
+      "caption": "The science screen separates what comes from the published model from the game's own assumptions.",
+      "voice": "The science screen separates what comes from the published model from the game's own assumptions."
+    },
+    {
+      "id": "arch",
+      "voice": "How it is built. The model, the simulation, the game state and the whole user interface live in one shared source set: ninety-eight percent of the application code. The Android and desktop entry points are sixteen and fifteen lines. Forty shared tests pin the model to the paper."
+    },
+    {
+      "id": "closing",
+      "voice": "Outbreak Command is a teaching simulation on an invented map, not a forecasting tool. The code, the tests and the science notes are on GitHub."
+    }
+  ]
+}
