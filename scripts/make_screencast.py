@@ -168,7 +168,7 @@ def architecture_card(seconds: float, styles: dict[str, str]) -> Path:
     events = [
         text_at(960, 105, "Heading", "One codebase, two platforms", seconds, anchor=5),
         text_at(150, 218, "Name", "commonMain", seconds),
-        text_at(150, 276, "Detail", "shared Kotlin: 98.0% of the application code (1,551 of 1,582 lines)", seconds),
+        text_at(150, 276, "Detail", "shared Kotlin: 98.0% of the application code (1,555 of 1,586 lines)", seconds),
         text_at(1360, 226, "Name", "androidMain", seconds),
         text_at(1360, 300, "Detail", "MainActivity", seconds),
         text_at(1360, 350, "Detail", "16 lines", seconds),
