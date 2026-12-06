@@ -90,7 +90,7 @@ The CI workflow runs both on every push, builds the Android APK and the desktop 
 | Android `MainActivity` | `androidMain` | 16 lines |
 | Desktop `main` | `desktopMain` | 15 lines |
 
-Measured with `python scripts/shared_code_share.py` (non-blank, non-comment Kotlin lines): **98.0% of the application code is in `commonMain`** (1,551 of 1,582 lines).
+Measured with `python scripts/shared_code_share.py` (non-blank, non-comment Kotlin lines): **98.0% of the application code is in `commonMain`** (1,555 of 1,586 lines).
 
 No `expect`/`actual` declarations were needed. The game needs no GPS, camera, files or network, so the shared Compose `Canvas` draws the map and the chart on every platform, and `kotlin.random.Random(seed)` gives the same sequence everywhere.
 
