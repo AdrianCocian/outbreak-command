@@ -71,7 +71,7 @@ The CI workflow runs both on every push, builds the Android APK and the desktop 
 
 1. The app opens on **How to play**. Press **Start the outbreak**.
 2. Week 0: the map shows the poultry-dense area (shaded disc), one red farm that has been detected and hundreds of grey ones. Two of the grey farms are already infected; you cannot tell which.
-3. Switch on the **risk map**. Purple farms have a local reproduction number above 1: once infected, each is expected to infect more than one other farm. Select a **1 km** ring and most of them stay purple; select **3 km** and none does. Switch the risk map off again.
+3. Switch on the **risk map**. Purple farms have a local reproduction number above 1: once infected, each is expected to infect more than one other farm. Select a **1 km** ring and most of them stay purple; select **3 km** and none does. Set the ring back to **None** and switch the risk map off.
 4. With the defaults (cull detected farms, no ring, 50 farms per week) press **Advance one week** a few times and watch the detections-per-week chart grow.
 5. Select the **3 km ring** and advance again. "Culled last week" stops at your capacity: the ring is culled nearest-first and finished in later weeks.
 6. Press **Stop here and see the debrief**. The map now reveals latent (amber) and undetected infectious (orange) farms, and the table compares your game with five fixed strategies on the same outbreak, on two measures: farms infected and farms lost.
