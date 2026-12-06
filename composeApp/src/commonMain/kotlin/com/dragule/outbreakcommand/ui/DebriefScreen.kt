@@ -1,0 +1,144 @@
+package com.dragule.outbreakcommand.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.dragule.outbreakcommand.game.GameController
+import com.dragule.outbreakcommand.sim.Interpretation
+import com.dragule.outbreakcommand.sim.Summary
+
+/** The reveal: true infection history, the comparison table and a plain-language reading of it. */
+@Composable
+fun DebriefScreen(controller: GameController, onPlayAgain: () -> Unit) {
+    val debrief = controller.debrief ?: return
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+        Text("Debrief - outbreak seed ${controller.scenario.seed}", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Everything you could not see during play is now shown. Fixed strategies were replayed on the same " +
+                "outbreak with the same random draws, at your last capacity (${controller.capacityPreset.farmsPerWeek} farms per week).",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(10.dp))
+
+        CountyCanvas(
+            county = controller.scenario.county,
+            state = debrief.finalState,
+            reveal = true,
+            ringRadiusKm = 0.0,
+            modifier = Modifier.fillMaxWidth().height(320.dp),
+        )
+        Legend(reveal = true)
+        Spacer(Modifier.height(12.dp))
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("Your week by week", style = MaterialTheme.typography.titleMedium)
+                WeeklyCurve(
+                    records = debrief.yours.weekly,
+                    maxWeeks = controller.maxWeeks,
+                    showTrue = true,
+                    modifier = Modifier.fillMaxWidth().height(120.dp),
+                )
+                Text(
+                    "Red: new detections. Orange: true new infections that week.",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("Strategies compared on this outbreak", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                TableHeader()
+                TableRow(debrief.yours, highlight = true)
+                for (s in debrief.counterfactuals) TableRow(s, highlight = false)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "Culled (n) = culled farms (of which never infected). Lost = infected + culled without infection. " +
+                        "Weeks = turns until no infected farm remained; a plus sign means still active at week ${controller.maxWeeks}.",
+                    style = MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text("Reading the numbers", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(6.dp))
+                for (line in Interpretation.lines(debrief.yours, debrief.counterfactuals)) {
+                    Text(line, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(6.dp))
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                controller.replaySameOutbreak()
+                onPlayAgain()
+            }, modifier = Modifier.weight(1f)) {
+                Text("Replay this outbreak")
+            }
+            OutlinedButton(onClick = {
+                controller.newOutbreak()
+                onPlayAgain()
+            }, modifier = Modifier.weight(1f)) {
+                Text("New outbreak")
+            }
+        }
+    }
+}
+
+@Composable
+private fun TableHeader() {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Cell("Strategy", weight = 2.6f, bold = true)
+        Cell("Infected", weight = 1f, bold = true)
+        Cell("Culled (n)", weight = 1.2f, bold = true)
+        Cell("Lost", weight = 0.8f, bold = true)
+        Cell("Weeks", weight = 0.8f, bold = true)
+    }
+}
+
+@Composable
+private fun TableRow(s: Summary, highlight: Boolean) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Cell(s.label, weight = 2.6f, bold = highlight)
+        Cell(s.farmsEverInfected.toString(), weight = 1f, bold = highlight)
+        Cell("${s.farmsCulled} (${s.farmsCulledUninfected})", weight = 1.2f, bold = highlight)
+        Cell(s.farmsLost.toString(), weight = 0.8f, bold = highlight)
+        Cell(if (s.contained) s.weeks.toString() else "${s.weeks}+", weight = 0.8f, bold = highlight)
+    }
+}
+
+@Composable
+private fun RowScope.Cell(text: String, weight: Float, bold: Boolean) {
+    Text(
+        text = text,
+        modifier = Modifier.weight(weight).padding(vertical = 2.dp),
+        style = MaterialTheme.typography.bodySmall,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        maxLines = 2,
+    )
+}

@@ -1,0 +1,108 @@
+# Shared tests, both target builds and the coding-conventions check on every push and pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Tests, Android APK, desktop jar (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Shared tests on the desktop JVM
+        run: ./gradlew :composeApp:desktopTest --stacktrace
+
+      - name: Android debug APK
+        run: ./gradlew :composeApp:assembleDebug --stacktrace
+
+      - name: Desktop runnable jar
+        run: ./gradlew :composeApp:packageUberJarForCurrentOS --stacktrace
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: composeApp/build/reports/tests/
+          if-no-files-found: ignore
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: outbreak-command-android-apk
+          path: composeApp/build/outputs/apk/debug/*.apk
+
+      - name: Upload desktop jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: outbreak-command-desktop-jar-linux
+          path: composeApp/build/compose/jars/*.jar
+
+  windows:
+    name: Tests and desktop app (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Shared tests on the desktop JVM
+        run: ./gradlew :composeApp:desktopTest --stacktrace
+
+      - name: Desktop app folder with bundled runtime
+        run: ./gradlew :composeApp:createDistributable --stacktrace
+
+      - name: Upload Windows desktop app
+        uses: actions/upload-artifact@v4
+        with:
+          name: outbreak-command-desktop-windows
+          path: composeApp/build/compose/binaries/main/app/
+
+  lint:
+    name: Kotlin coding conventions (ktlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: ktlint
+        run: ./gradlew ktlintCheck --stacktrace
