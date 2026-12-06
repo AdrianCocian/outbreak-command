@@ -25,6 +25,8 @@ It is a teaching simulation on an invented map, not a forecasting tool.
 The desktop images are rendered off-screen by `ScreenshotGenerator`; the Android images are screenshots taken on the Android 15 emulator in CI while a script plays the game. On both platforms the same seed gives the same outbreak: after three weeks of the default game, Android and desktop both show 23 farms detected and 10 culled.
 
 > Submitted to the Kotlin Multiplatform Contest 2026–27. Created for the contest, during the contest period. The contest essay is in [ESSAY.md](ESSAY.md). Licence: MIT.
+>
+> Screencast (4 minutes, 9 MB): [outbreak-command-screencast.mp4](https://github.com/AdrianCocian/outbreak-command/releases/download/v1.0.1/outbreak-command-screencast.mp4), attached to the latest release. It was recorded automatically on an Android 15 emulator and on desktop; the narration is a synthetic voice.
 
 ## Download and run
 
