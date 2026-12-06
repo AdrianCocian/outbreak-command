@@ -33,6 +33,9 @@ data class Policy(val cullDetected: Boolean = true, val ringRadiusKm: Double = 0
     companion object {
         val RING_OPTIONS_KM: List<Double> = listOf(0.0, 1.0, 3.0, 5.0)
 
+        /** More farms per week than the county holds: every ordered cull is carried out at once. */
+        const val UNLIMITED_CAPACITY: Int = 1000
+
         /**
          * Weekly culling capacity presets, farms per week. Assumption; see docs/SCIENCE.md.
          * The last preset is effectively unlimited and reproduces the paper's best case, in which
@@ -42,7 +45,7 @@ data class Policy(val cullDetected: Boolean = true, val ringRadiusKm: Double = 0
             CapacityPreset("Limited", 20),
             CapacityPreset("Standard", 50),
             CapacityPreset("Surge", 120),
-            CapacityPreset("Unlimited", 1000),
+            CapacityPreset("Unlimited", UNLIMITED_CAPACITY),
         )
 
         val MOVEMENT_BAN_ONLY: Policy = Policy(cullDetected = false, ringRadiusKm = 0.0, weeklyCullCapacity = 0)

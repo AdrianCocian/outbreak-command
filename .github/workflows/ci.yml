@@ -20,16 +20,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Shared tests on the desktop JVM
         run: ./gradlew :composeApp:desktopTest --stacktrace
@@ -42,39 +42,50 @@ jobs:
 
       - name: Upload test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: test-report
           path: composeApp/build/reports/tests/
           if-no-files-found: ignore
 
       - name: Upload Android APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: outbreak-command-android-apk
           path: composeApp/build/outputs/apk/debug/*.apk
 
       - name: Upload desktop jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: outbreak-command-desktop-jar-linux
           path: composeApp/build/compose/jars/*.jar
+
+      - name: Render every screen off-screen
+        run: ./gradlew :composeApp:desktopTest --tests "com.dragule.outbreakcommand.ScreenshotGenerator" --rerun
+        env:
+          OUTBREAK_SCREENSHOT_DIR: build/screenshots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenshots-linux
+          path: composeApp/build/screenshots/
 
   windows:
     name: Tests and desktop app (Windows)
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: Shared tests on the desktop JVM
         run: ./gradlew :composeApp:desktopTest --stacktrace
@@ -83,26 +94,37 @@ jobs:
         run: ./gradlew :composeApp:createDistributable --stacktrace
 
       - name: Upload Windows desktop app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: outbreak-command-desktop-windows
           path: composeApp/build/compose/binaries/main/app/
+
+      - name: Render every screen off-screen
+        run: ./gradlew :composeApp:desktopTest --tests "com.dragule.outbreakcommand.ScreenshotGenerator" --rerun
+        env:
+          OUTBREAK_SCREENSHOT_DIR: build/screenshots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenshots-windows
+          path: composeApp/build/screenshots/
 
   lint:
     name: Kotlin coding conventions (ktlint)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
 
       - name: ktlint
-        run: ./gradlew ktlintCheck --stacktrace
+        run: ./gradlew ktlintCheck

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,28 +28,26 @@ enum class Screen(val title: String, val shortTitle: String) {
     SCIENCE("The science", "Science"),
 }
 
-/** Root composable shared by every target. Navigation is a single piece of state. */
+private val WIDE_TOP_BAR_MIN_WIDTH = 600.dp
+
+/**
+ * Root composable shared by every target. Navigation is a single piece of state.
+ *
+ * The parameters exist so that tests and the screenshot generator can open the app on a given
+ * screen with a prepared game; the platform entry points call `App()` with the defaults.
+ */
 @Composable
-fun App() {
-    val controller = remember { GameController() }
-    var screen by remember { mutableStateOf(Screen.HOW_TO_PLAY) }
+fun App(controller: GameController = remember { GameController() }, initialScreen: Screen = Screen.HOW_TO_PLAY) {
+    var screen by remember { mutableStateOf(initialScreen) }
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
                 TopBar(current = screen, hasDebrief = controller.debrief != null, onSelect = { screen = it })
                 when (screen) {
                     Screen.GAME -> GameScreen(controller = controller, onDebrief = { screen = Screen.DEBRIEF })
-
-                    Screen.DEBRIEF ->
-                        if (controller.debrief != null) {
-                            DebriefScreen(controller = controller, onPlayAgain = { screen = Screen.GAME })
-                        } else {
-                            GameScreen(controller = controller, onDebrief = { screen = Screen.DEBRIEF })
-                        }
-
-                    Screen.HOW_TO_PLAY -> HowToPlayScreen()
-
+                    Screen.DEBRIEF -> DebriefScreen(controller = controller, onPlayAgain = { screen = Screen.GAME })
+                    Screen.HOW_TO_PLAY -> HowToPlayScreen(onPlay = { screen = Screen.GAME })
                     Screen.SCIENCE -> ScienceScreen()
                 }
             }
@@ -59,7 +58,7 @@ fun App() {
 @Composable
 private fun TopBar(current: Screen, hasDebrief: Boolean, onSelect: (Screen) -> Unit) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val wide = maxWidth >= 600.dp
+        val wide = maxWidth >= WIDE_TOP_BAR_MIN_WIDTH
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -68,14 +67,15 @@ private fun TopBar(current: Screen, hasDebrief: Boolean, onSelect: (Screen) -> U
             if (wide) {
                 Text(Texts.APP_NAME, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             }
-            for (s in Screen.entries) {
-                if (s == Screen.DEBRIEF && !hasDebrief) continue
-                ChoiceButton(
-                    label = if (wide) s.title else s.shortTitle,
-                    selected = s == current,
-                    onClick = { onSelect(s) },
-                    modifier = if (wide) Modifier else Modifier.weight(1f),
-                )
+            for (destination in Screen.entries) {
+                if (destination != Screen.DEBRIEF || hasDebrief) {
+                    ChoiceButton(
+                        label = if (wide) destination.title else destination.shortTitle,
+                        selected = destination == current,
+                        onClick = { onSelect(destination) },
+                        modifier = if (wide) Modifier else Modifier.weight(1f),
+                    )
+                }
             }
         }
     }

@@ -33,6 +33,13 @@ class RiskMapTest {
     }
 
     @Test
+    fun defaultCountyMatchesTheNumbersQuotedInTheScienceScreen() {
+        assertEquals(373, highRisk(riskMap.reproductionNumbers()).size)
+        assertEquals(267, highRisk(riskMap.reproductionNumbers(ringRadiusKm = 1.0)).size)
+        assertEquals(0, highRisk(riskMap.reproductionNumbers(ringRadiusKm = 3.0)).size)
+    }
+
+    @Test
     fun oneKilometreRingLeavesMostHighRiskFarmsHighRisk() {
         // Paper: with 1 km ring culling most high-risk farms remain high-risk.
         val without = highRisk(riskMap.reproductionNumbers()).size
